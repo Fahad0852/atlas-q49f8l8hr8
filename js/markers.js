@@ -279,7 +279,8 @@ export function flyToPlace(viewer, place) {
   const target = Cesium.Cartographic.fromDegrees(place.lon, place.lat);
   target.height = globe.getHeight(target) ?? 0;
   const center = globe.ellipsoid.cartographicToCartesian(target);
-  const pitch = Cesium.Math.toRadians(-55);
+  // Low enough to see mountains stand up from the plain.
+  const pitch = Cesium.Math.toRadians(-45);
   const height = place.precision === 'approx' ? 150_000 : 25_000;
   viewer.camera.flyToBoundingSphere(new Cesium.BoundingSphere(center), {
     offset: new Cesium.HeadingPitchRange(0, pitch, height / Math.sin(-pitch)),

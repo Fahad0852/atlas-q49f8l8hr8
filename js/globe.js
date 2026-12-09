@@ -2,15 +2,35 @@ const ESRI_URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Ima
 const ESRI_CREDIT = 'Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 const TILES_HEIGHT = 40_000;
 
-async function enableIon(viewer, token) {
-  const Cesium = window.Cesium;
-  Cesium.Ion.defaultAccessToken = token;
+// Relief is hard to read on satellite imagery seen from above: light it with
+// an afternoon sun so slopes are shaded. (Exaggerating the terrain is not an
+// option: the raised globe would bury Google's 3D tiles, which keep true heights.)
+const SUN_HOUR = 15.5;
 
-  const terrain = Cesium.Terrain.fromWorldTerrain();
+// Put the sun where it stands at SUN_HOUR local time at this longitude.
+export function lightAt(viewer, lon) {
+  const Cesium = window.Cesium;
+  const utc = ((SUN_HOUR - lon / 15) % 24 + 24) % 24;
+  const date = new Date(Date.UTC(2026, 2, 21, 0, 0, 0) + utc * 3_600_000);
+  viewer.clock.currentTime = Cesium.JulianDate.fromDate(date);
+  viewer.scene.requestRender();
+}
+
+async function enableTerrain(viewer) {
+  const Cesium = window.Cesium;
+  const terrain = Cesium.Terrain.fromWorldTerrain({ requestVertexNormals: true });
   await new Promise((resolve, reject) => {
     terrain.readyEvent.addEventListener(resolve);
     terrain.errorEvent.addEventListener(reject);
   });
+  if (viewer.isDestroyed()) return;
+  const { scene } = viewer;
+  scene.setTerrain(terrain);
+  scene.requestRender();
+}
+
+async function enableTiles(viewer) {
+  const Cesium = window.Cesium;
   const tiles = await Cesium.createGooglePhotorealistic3DTileset(
     { onlyUsingWithGoogleGeocoder: true },
     { show: false, showCreditsOnScreen: true },
@@ -20,10 +40,8 @@ async function enableIon(viewer, token) {
     return;
   }
 
-  // Keep the ellipsoid and Esri imagery until both optional resources are ready.
   const { scene } = viewer;
   scene.primitives.add(tiles);
-  scene.setTerrain(terrain);
   scene.preUpdate.addEventListener(() => {
     const show = scene.camera.positionCartographic.height < TILES_HEIGHT;
     if (tiles.show !== show) {
@@ -78,11 +96,22 @@ export function initGlobe(el, cfg) {
   });
   scene.requestRender();
 
+  // Light the globe as at mid-afternoon over the first view, then over each
+  // place the camera flies to.
+  viewer.clock.shouldAnimate = false;
+  scene.globe.enableLighting = true;
+  scene.globe.dynamicAtmosphereLighting = true;
+  lightAt(viewer, 45);
+  document.addEventListener('place:selected', event => {
+    if (Number.isFinite(event.detail?.lon)) lightAt(viewer, event.detail.lon);
+  });
+
   const token = cfg?.ionToken?.trim();
   if (token) {
-    enableIon(viewer, token).catch(() => {
-      // The keyless globe stays available when ion resources cannot load.
-    });
+    window.Cesium.Ion.defaultAccessToken = token;
+    // Each ion resource is optional: the keyless globe stays when one fails.
+    enableTerrain(viewer).catch(error => console.warn('Terrain unavailable', error));
+    enableTiles(viewer).catch(error => console.warn('3D tiles unavailable', error));
   }
   return viewer;
 }
