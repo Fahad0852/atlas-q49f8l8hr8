@@ -345,10 +345,37 @@ button:focus-visible,
 }
 
 #flip button {
+  position: relative;
   min-height: 36px;
   padding: 4px 8px;
   border-radius: 999px;
   white-space: nowrap;
+}
+
+#flip button.playing {
+  background: rgb(216 180 92 / 18%);
+}
+
+#flip button.playing::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--gold);
+  transform-origin: right;
+  animation: page-countdown var(--page-interval, 8s) linear forwards;
+}
+
+@keyframes page-countdown {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #flip button.playing::after {
+    animation: none;
+  }
 }
 
 #rail {

@@ -45,7 +45,17 @@ export function initBook(flip, rail, places, select) {
       clearInterval(timer);
       timer = undefined;
       play.textContent = 'تشغيل';
+      play.classList.remove('playing');
+      play.removeAttribute('aria-pressed');
     }
+  }
+
+  // Restart the countdown line under the button so each page shows how long
+  // it stays before the next one.
+  function restartCountdown() {
+    play.classList.remove('playing');
+    void play.offsetWidth;
+    play.classList.add('playing');
   }
 
   function update() {
@@ -73,20 +83,37 @@ export function initBook(flip, rail, places, select) {
 
   previous.addEventListener('click', () => turn(-1));
   next.addEventListener('click', () => turn(1));
+  function advance() {
+    turn(1);
+    if (timer !== undefined) restartCountdown();
+  }
+
+  play.title = 'يقلّب الكتاب وحده، صفحةً كل ٨ ثوانٍ';
+  play.style.setProperty('--page-interval', `${PAGE_INTERVAL}ms`);
   play.addEventListener('click', () => {
     if (timer === undefined) {
-      timer = setInterval(() => turn(1), PAGE_INTERVAL);
+      // Turn the first page at once, so the button answers the tap.
+      timer = setInterval(advance, PAGE_INTERVAL);
       play.textContent = 'إيقاف مؤقت';
+      play.setAttribute('aria-pressed', 'true');
+      advance();
     } else {
       stop();
     }
   });
 
   function stopOnInteraction(event) {
+    const target = event.target instanceof Element ? event.target : null;
     // Let the play button handle its own pointer or keyboard activation.
-    if (play.contains(event.target)
+    if (target && play.contains(target)
         && (event.type === 'pointerdown' || event.type === 'click'
           || event.key === 'Enter' || event.key === ' ')) {
+      return;
+    }
+    // Reading the open card, scrolling or touching its text, keeps the book
+    // turning; its buttons and links still stop it.
+    if (target?.closest('#card') && !target.closest('button, a')
+        && event.type !== 'keydown' && event.type !== 'input') {
       return;
     }
     stop();
