@@ -40,6 +40,14 @@ async function enableTiles(viewer) {
     return;
   }
 
+  // Phones (Safari on iOS above all) lose the WebGL context when the tile
+  // cache grows past a few hundred megabytes: keep it small and a little coarser.
+  if (window.matchMedia('(pointer: coarse)').matches) {
+    tiles.cacheBytes = 256 * 1024 * 1024;
+    tiles.maximumCacheOverflowBytes = 128 * 1024 * 1024;
+    tiles.maximumScreenSpaceError = 24;
+  }
+
   const { scene } = viewer;
   scene.primitives.add(tiles);
   scene.preUpdate.addEventListener(() => {
